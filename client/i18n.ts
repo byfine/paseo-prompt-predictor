@@ -35,6 +35,7 @@ export interface PredictorCopy {
   emptyPaused: string;
   emptyDefault: string;
   tabHint: string;
+  tabOrArrowHint: string;
   send: string;
   sending: string;
   fill: string;
@@ -61,6 +62,7 @@ export interface PredictorCopy {
   lblLanguage: string;
   lblSkipBackground: string;
   lblAutoPrefill: string;
+  lblAcceptWithRightArrow: string;
   lblCliProviders: string;
   lblApiProviders: string;
   lblModel: string;
@@ -110,6 +112,7 @@ const ZH_COPY: PredictorCopy = {
   emptyPaused: "当前会话已暂停自动预测，可点右上角开关恢复或手动点「换一批」。",
   emptyDefault: "暂无预测。每轮回复结束后会自动生成，或点「换一批」立即预测。",
   tabHint: "桌面端空输入框按 Tab 可直接采纳第 1 条",
+  tabOrArrowHint: "桌面端空输入框按 Tab 或 → 可直接采纳第 1 条",
   send: "发送",
   sending: "发送中…",
   fill: "填入",
@@ -143,6 +146,7 @@ const ZH_COPY: PredictorCopy = {
   lblLanguage: "输出语言",
   lblSkipBackground: "跳过后台与子 Agent",
   lblAutoPrefill: "自动预填首条到输入框（谨慎开启）",
+  lblAcceptWithRightArrow: "空输入框支持按方向右键 (→) 采纳预测",
   lblCliProviders: "本机服务商 CLI（复用已有登录，无需额外 API Key）",
   lblApiProviders: "直连 HTTP API（速度快、无工具调用、按端点隔离密钥）",
   lblModel: "预测模型",
@@ -195,6 +199,7 @@ const EN_COPY: PredictorCopy = {
   emptyPaused: "Auto-predict is paused for this session. Toggle Auto above or click Refresh.",
   emptyDefault: "No predictions yet. Suggestions appear after completed turns, or click Refresh.",
   tabHint: "Press Tab in an empty desktop composer to accept #1",
+  tabOrArrowHint: "Press Tab or → in an empty desktop composer to accept #1",
   send: "Send",
   sending: "Sending…",
   fill: "Fill",
@@ -228,6 +233,7 @@ const EN_COPY: PredictorCopy = {
   lblLanguage: "Output Language",
   lblSkipBackground: "Skip background & subagents",
   lblAutoPrefill: "Auto-prefill #1 directly into composer",
+  lblAcceptWithRightArrow: "Accept placeholder with Right Arrow (→) when empty",
   lblCliProviders: "Local CLI Providers (reuse existing CLI login)",
   lblApiProviders: "Direct HTTP APIs (fast, tool-free, per-endpoint key binding)",
   lblModel: "Model",

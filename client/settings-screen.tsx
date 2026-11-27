@@ -21,6 +21,7 @@ import {
   type BackendId,
   type DisplayMode,
   type LanguageMode,
+  type PredictorConfigPublic,
   type TriggerMode,
   getConfigRpc,
   isApiBackend,
@@ -85,7 +86,23 @@ function useProviderModels(providerIds: string[]): Array<{ label: string; value:
   return models;
 }
 
-export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
+export interface PredictorSettingsScreenProps extends PluginSurfaceProps {
+  onConfigSaved?: (cfg: PredictorConfigPublic) => void;
+}
+
+export function createPredictorSettingsScreen(
+  onConfigSaved?: (cfg: PredictorConfigPublic) => void,
+) {
+  return function BoundPredictorSettingsScreen(props: PluginSurfaceProps) {
+    return <PredictorSettingsScreen {...props} onConfigSaved={onConfigSaved} />;
+  };
+}
+
+export function PredictorSettingsScreen({
+  theme,
+  layout,
+  onConfigSaved,
+}: PredictorSettingsScreenProps) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const getConfig = useRpc(getConfigRpc);
@@ -106,6 +123,7 @@ export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const [language, setLanguage] = useState<LanguageMode>("auto");
   const [skipBackgroundAgents, setSkipBackgroundAgents] = useState(true);
   const [autoPrefillComposer, setAutoPrefillComposer] = useState(false);
+  const [acceptWithRightArrow, setAcceptWithRightArrow] = useState(true);
 
   // CLI provider configs
   const [antigravityModel, setAntigravityModel] = useState("gemini-3.8-flash");
@@ -139,6 +157,7 @@ export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
     setLanguage(d.language);
     setSkipBackgroundAgents(d.skipBackgroundAgents);
     setAutoPrefillComposer(d.autoPrefillComposer);
+    setAcceptWithRightArrow(d.acceptWithRightArrow);
     setAntigravityModel(d.antigravityModel);
     setAntigravityThinking(d.antigravityThinking);
     setCodexModel(d.codexModel);
@@ -172,6 +191,7 @@ export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
         language,
         skipBackgroundAgents,
         autoPrefillComposer,
+        acceptWithRightArrow,
         antigravityModel,
         antigravityThinking,
         codexModel,
@@ -193,8 +213,9 @@ export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
             }
           : {}),
       }),
-    onSuccess() {
+    onSuccess(saved) {
       setApiKeyInput("");
+      onConfigSaved?.(saved);
       void queryClient.invalidateQueries({ queryKey: ["paseo-prompt-predictor"] });
       toast.show(copy.savedToast, { variant: "success" });
     },
@@ -206,7 +227,7 @@ export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const testMutation = useMutation({
     mutationFn: async () => {
       // Save current edits first so the test verifies what the user sees on screen
-      await saveConfig({
+      const saved = await saveConfig({
         enabled,
         triggerMode,
         backend,
@@ -215,6 +236,7 @@ export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
         language,
         skipBackgroundAgents,
         autoPrefillComposer,
+        acceptWithRightArrow,
         antigravityModel,
         antigravityThinking,
         codexModel,
@@ -236,6 +258,7 @@ export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
           : {}),
       });
       setApiKeyInput("");
+      onConfigSaved?.(saved);
       void queryClient.invalidateQueries({ queryKey: ["paseo-prompt-predictor"] });
       return testBackend({ backend });
     },
@@ -751,6 +774,11 @@ export function PredictorSettingsScreen({ theme, layout }: PluginSurfaceProps) {
               { label: "English", value: "en" },
             ]}
             onValueChange={(v) => setLanguage(v as LanguageMode)}
+          />
+          <SettingsSwitch
+            label={copy.lblAcceptWithRightArrow}
+            value={acceptWithRightArrow}
+            onValueChange={setAcceptWithRightArrow}
           />
           <SettingsSwitch
             label={copy.lblSkipBackground}

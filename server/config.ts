@@ -33,6 +33,7 @@ export interface StoredConfig {
   skipBackgroundAgents: boolean;
   onlySourceProviders: string[];
   autoPrefillComposer: boolean;
+  acceptWithRightArrow: boolean;
   antigravityModel: string;
   antigravityThinking: string;
   codexModel: string;
@@ -88,6 +89,7 @@ export function createDefaultConfig(): StoredConfig {
     skipBackgroundAgents: true,
     onlySourceProviders: [],
     autoPrefillComposer: false,
+    acceptWithRightArrow: true,
     antigravityModel: "gemini-3.8-flash",
     antigravityThinking: "low",
     codexModel: "gpt-6-luna",
@@ -352,6 +354,10 @@ export function loadConfig(filePath = getConfigFilePath()): StoredConfig {
         typeof raw.autoPrefillComposer === "boolean"
           ? raw.autoPrefillComposer
           : defaults.autoPrefillComposer,
+      acceptWithRightArrow:
+        typeof raw.acceptWithRightArrow === "boolean"
+          ? raw.acceptWithRightArrow
+          : defaults.acceptWithRightArrow,
       antigravityModel:
         typeof raw.antigravityModel === "string" && raw.antigravityModel.trim()
           ? raw.antigravityModel.trim()
@@ -412,6 +418,7 @@ export function toPublicConfig(cfg: StoredConfig): PredictorConfigPublic {
     skipBackgroundAgents: cfg.skipBackgroundAgents,
     onlySourceProviders: cfg.onlySourceProviders,
     autoPrefillComposer: cfg.autoPrefillComposer,
+    acceptWithRightArrow: cfg.acceptWithRightArrow,
     antigravityModel: cfg.antigravityModel,
     antigravityThinking: cfg.antigravityThinking,
     codexModel: cfg.codexModel,
@@ -448,6 +455,9 @@ export function saveConfigUpdate(
   }
   if (typeof input.autoPrefillComposer === "boolean") {
     cfg.autoPrefillComposer = input.autoPrefillComposer;
+  }
+  if (typeof input.acceptWithRightArrow === "boolean") {
+    cfg.acceptWithRightArrow = input.acceptWithRightArrow;
   }
   if (typeof input.antigravityModel === "string" && input.antigravityModel.trim()) {
     cfg.antigravityModel = input.antigravityModel.trim();

@@ -242,6 +242,7 @@ export const PredictorConfigPublicSchema = z.object({
   skipBackgroundAgents: z.boolean(),
   onlySourceProviders: z.array(z.string()),
   autoPrefillComposer: z.boolean(),
+  acceptWithRightArrow: z.boolean(),
   // CLI provider models
   antigravityModel: z.string(),
   antigravityThinking: z.string(),
@@ -277,6 +278,7 @@ export const saveConfigRpc = defineRpc({
     skipBackgroundAgents: z.boolean().optional(),
     onlySourceProviders: z.array(z.string()).optional(),
     autoPrefillComposer: z.boolean().optional(),
+    acceptWithRightArrow: z.boolean().optional(),
     antigravityModel: z.string().trim().optional(),
     antigravityThinking: z.string().trim().optional(),
     codexModel: z.string().trim().optional(),

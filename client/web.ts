@@ -1,10 +1,18 @@
 import { Platform } from "react-native";
-import type { PlaceholderEntry, PredictionStore } from "./suggestion-store";
+import {
+  type PlaceholderEntry,
+  type PredictionStore,
+  formatPlaceholderText,
+  isPlaceholderAcceptKey,
+} from "./suggestion-store";
 
 /*
  * Desktop & web composer ghost placeholder bridge (inspired by 961853266hyt/prompt-suggestions).
  * Shows the #1 predicted prompt as a muted placeholder inside Paseo's composer textarea and
- * accepts it with Tab when the box is empty. Safely no-ops on native iOS/Android or compact view.
+ * accepts it with Tab (or Right Arrow when enabled) when the box is empty.
+ * Keeping the entry in the store while the turn is idle ensures that clearing typed text
+ * immediately restores the placeholder for re-acceptance.
+ * Safely no-ops on native iOS/Android or compact view.
  */
 
 const COMPOSER_INPUT_SELECTOR = "textarea[data-composer-input]";
@@ -79,7 +87,7 @@ export function startComposerBridge(store: PredictionStore): () => void {
       const agentId = agentIdOf(field);
       const entry = agentId ? store.get(agentId) : undefined;
       if (agentId && entry) {
-        showPlaceholder(field, `${entry.text}  [Tab]`);
+        showPlaceholder(field, formatPlaceholderText(entry.text, store.isAcceptWithRightArrow()));
         reached.add(agentId);
       } else {
         restorePlaceholder(field);
@@ -112,18 +120,16 @@ export function startComposerBridge(store: PredictionStore): () => void {
   }
 
   function onKeyDown(event: KeyDownEvent): void {
-    const hasModifier = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
-    if (event.key !== "Tab" || hasModifier || event.isComposing) return;
+    if (!isPlaceholderAcceptKey(event, store.isAcceptWithRightArrow())) return;
     if (!store.isPlaceholderEnabled() || store.isCompact()) return;
     const accepted = acceptableEntry(event.target);
     if (!accepted) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const { field, agentId, entry } = accepted;
+    const { field, entry } = accepted;
     setNativeValue(field, entry.text);
     field.dispatchEvent(new InputEvent("input", { bubbles: true }));
     field.setSelectionRange(entry.text.length, entry.text.length);
-    store.remove(agentId);
   }
 
   function acceptableEntry(
@@ -138,9 +144,10 @@ export function startComposerBridge(store: PredictionStore): () => void {
 
   function onInput(event: InputLikeEvent): void {
     const field = asComposerField(event.target);
-    if (!field || field.value.length === 0) return;
-    const agentId = agentIdOf(field);
-    if (agentId) store.remove(agentId);
+    if (!field) return;
+    if (field.value.length === 0) {
+      schedule();
+    }
   }
 
   const observer = new MutationObserver(schedule);

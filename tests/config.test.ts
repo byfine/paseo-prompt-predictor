@@ -70,3 +70,22 @@ test("API keys are strictly scoped per backend + baseUrl", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("acceptWithRightArrow defaults to true and persists toggle updates", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "paseo-pred-arrow-"));
+  const cfgPath = path.join(tmpDir, "config.json");
+  try {
+    const initial = loadConfig(cfgPath);
+    assert.equal(initial.acceptWithRightArrow, true);
+
+    const disabled = saveConfigUpdate({ acceptWithRightArrow: false }, cfgPath);
+    assert.equal(disabled.acceptWithRightArrow, false);
+    assert.equal(loadConfig(cfgPath).acceptWithRightArrow, false);
+
+    const reenabled = saveConfigUpdate({ acceptWithRightArrow: true }, cfgPath);
+    assert.equal(reenabled.acceptWithRightArrow, true);
+    assert.equal(loadConfig(cfgPath).acceptWithRightArrow, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

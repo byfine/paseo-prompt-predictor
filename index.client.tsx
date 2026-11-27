@@ -3,7 +3,7 @@ import type {
   PluginClientContext,
 } from "@getpaseo/plugin/client";
 import { createPredictorPopover } from "./client/popover";
-import { PredictorSettingsScreen } from "./client/settings-screen";
+import { createPredictorSettingsScreen } from "./client/settings-screen";
 import { createPredictionStore } from "./client/suggestion-store";
 import { createTimelineCardRenderer } from "./client/timeline-card";
 import { startComposerBridge } from "./client/web";
@@ -12,6 +12,7 @@ import {
   PREDICTION_ROW_KIND,
   PREDICTION_ROW_VERSION,
   PredictionBundleSchema,
+  type PredictorConfigPublic,
   SESSION_DISABLED_METADATA_KEY,
   generatePredictionsRpc,
   getConfigRpc,
@@ -31,6 +32,7 @@ interface ObservedAgent {
 export default function contribute(client: PluginClientContext) {
   const store = createPredictionStore();
   const pillByAgent = new Map<string, PluginButtonRegistration>();
+  const observedByAgent = new Map<string, ObservedAgent>();
   const prefilledKeyByAgent = new Map<string, string>();
   const lastAutoPrefilledByAgent = new Map<string, string>();
   const lifetime = new AbortController();
@@ -38,21 +40,30 @@ export default function contribute(client: PluginClientContext) {
   let cachedDisplayMode: string = "both";
   let cachedAutoPrefill = false;
 
+  const applyClientConfig = (cfg: PredictorConfigPublic) => {
+    cachedDisplayMode = cfg.displayMode;
+    cachedAutoPrefill = cfg.autoPrefillComposer;
+    store.setPlaceholderEnabled(
+      cfg.displayMode === "both" || cfg.displayMode === "placeholder",
+    );
+    store.setAcceptWithRightArrow(cfg.acceptWithRightArrow);
+    for (const agent of observedByAgent.values()) {
+      syncAgent(agent);
+    }
+  };
+
   const refreshClientConfig = () => {
     void client
       .rpc(getConfigRpc, {})
       .then((cfg) => {
-        cachedDisplayMode = cfg.displayMode;
-        cachedAutoPrefill = cfg.autoPrefillComposer;
-        store.setPlaceholderEnabled(
-          cfg.displayMode === "both" || cfg.displayMode === "placeholder",
-        );
+        applyClientConfig(cfg);
       })
       .catch(() => undefined);
   };
   refreshClientConfig();
 
-  const PopoverContent = createPredictorPopover(store);
+  const PopoverContent = createPredictorPopover(store, applyClientConfig);
+  const SettingsScreen = createPredictorSettingsScreen(applyClientConfig);
   const TimelineCard = createTimelineCardRenderer(store);
 
   const clearAgentPill = (agentId: string) => {
@@ -62,6 +73,7 @@ export default function contribute(client: PluginClientContext) {
 
   const syncAgent = (agent: ObservedAgent) => {
     if (lifetime.signal.aborted) return;
+    observedByAgent.set(agent.id, agent);
     if (!agent.workspaceId) {
       clearAgentPill(agent.id);
       store.remove(agent.id);
@@ -155,6 +167,7 @@ export default function contribute(client: PluginClientContext) {
       subscription.subscribe({
         snapshot: ({ entries }) => {
           removeAllPills();
+          observedByAgent.clear();
           for (const { agent } of entries) {
             syncAgent(agent as ObservedAgent);
           }
@@ -166,6 +179,7 @@ export default function contribute(client: PluginClientContext) {
             syncAgent(update.agent as ObservedAgent);
             return;
           }
+          observedByAgent.delete(update.agentId);
           clearAgentPill(update.agentId);
           store.remove(update.agentId);
           prefilledKeyByAgent.delete(update.agentId);
@@ -190,7 +204,7 @@ export default function contribute(client: PluginClientContext) {
       id: "predictor",
       title: "Prompt Predictor",
       icon: "Sparkles",
-      Component: PredictorSettingsScreen,
+      Component: SettingsScreen,
     }),
 
     client.addCommandCenterItem({

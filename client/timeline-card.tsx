@@ -93,7 +93,6 @@ export function createTimelineCardRenderer(
       const composer = composers[0];
       if (!composer) return;
       composer.setPrompt(prompt);
-      store.remove(agentId);
       try {
         await composer.focus();
       } catch {}

@@ -11,6 +11,7 @@ import { Pressable, Text, View } from "react-native";
 import {
   COMPOSER_METADATA_KEY,
   PredictionBundleSchema,
+  type PredictorConfigPublic,
   SESSION_DISABLED_METADATA_KEY,
   generatePredictionsRpc,
   getConfigRpc,
@@ -23,7 +24,10 @@ import { PredictorSettingsScreen } from "./settings-screen";
 import type { PredictionStore } from "./suggestion-store";
 import { isComposerBridgeSupported } from "./web";
 
-export function createPredictorPopover(store: PredictionStore) {
+export function createPredictorPopover(
+  store: PredictionStore,
+  onConfigSaved?: (cfg: PredictorConfigPublic) => void,
+) {
   return function PredictorComposerPopover(props: PluginButtonContentProps) {
     if (props.context !== "agent") return null;
     return (
@@ -34,6 +38,7 @@ export function createPredictorPopover(store: PredictionStore) {
         layout={props.layout}
         close={props.close}
         store={store}
+        onConfigSaved={onConfigSaved}
       />
     );
   };
@@ -46,6 +51,7 @@ function PredictorPopoverBody({
   layout,
   close,
   store,
+  onConfigSaved,
 }: {
   agentId: string;
   theme: PluginButtonContentProps["theme"];
@@ -53,6 +59,7 @@ function PredictorPopoverBody({
   layout: PluginButtonContentProps["layout"];
   close(): void;
   store: PredictionStore;
+  onConfigSaved?: (cfg: PredictorConfigPublic) => void;
 }) {
   const toast = useToast();
   const getConfig = useRpc(getConfigRpc);
@@ -166,7 +173,6 @@ function PredictorPopoverBody({
     const composer = composers[0];
     if (composer) {
       composer.setPrompt(prompt);
-      store.remove(agentId);
       try {
         await composer.focus({ selection: { start: 0, end: prompt.length } });
       } catch {}
@@ -487,7 +493,7 @@ function PredictorPopoverBody({
 
         {isComposerBridgeSupported && !layout.compact && suggestions.length > 0 ? (
           <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10.5, opacity: 0.8 }}>
-            {copy.tabHint}
+            {configQuery.data?.acceptWithRightArrow !== false ? copy.tabOrArrowHint : copy.tabHint}
           </Text>
         ) : null}
       </View>
@@ -502,7 +508,12 @@ function PredictorPopoverBody({
             scrollable={true}
             contentContainerStyle={{ padding: 0, gap: 0 }}
           >
-            <PredictorSettingsScreen theme={theme} host={host} layout={layout} />
+            <PredictorSettingsScreen
+              theme={theme}
+              host={host}
+              layout={layout}
+              onConfigSaved={onConfigSaved}
+            />
           </Modal.Content>
         </Modal>
       ) : null}
