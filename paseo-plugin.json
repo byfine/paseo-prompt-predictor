@@ -1,0 +1,15 @@
+{
+  "id": "paseo-prompt-predictor",
+  "name": "Prompt Predictor",
+  "description": "Predicts next prompts after each agent turn using selectable CLI providers (Antigravity ACP Thin Client, Codex, Claude) or direct APIs (DeepSeek, Xiaomi MiMo Token Plan, Command Code API, Custom OpenAI/Anthropic).",
+  "translations": {
+    "zh-CN": {
+      "name": "提示词预测 (Prompt Predictor)",
+      "description": "每轮结束后自动预测下一条提示词，支持 Tab 灰色占位采纳与弹窗多候选，可自由切换 Antigravity ACP Thin Client、Codex、Claude 或 DeepSeek / 小米 MiMo Token / Command Code 等 API。"
+    }
+  },
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.17.5"
+  }
+}
