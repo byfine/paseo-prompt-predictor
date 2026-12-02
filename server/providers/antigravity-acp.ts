@@ -356,7 +356,7 @@ class ThinAcpSession {
       "initialize",
       {
         protocolVersion: 1,
-        clientInfo: { name: "paseo-prompt-predictor", version: "0.1.0" },
+        clientInfo: { name: "paseo-prompt-predictor", version: "0.2.0" },
         clientCapabilities: {},
       },
       budget,

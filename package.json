@@ -1,6 +1,6 @@
 {
   "name": "paseo-prompt-predictor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Paseo plugin for post-turn prompt prediction and draft optimization with selectable CLI providers (Antigravity ACP Thin Client, Codex, Claude) and direct APIs (DeepSeek, Xiaomi MiMo Token Plan, Command Code, Custom).",
   "author": "byfine",
   "license": "MIT",
