@@ -1,5 +1,7 @@
+import type { PluginText } from "@getpaseo/plugin";
 import { defineTranslations, useTranslation } from "@getpaseo/plugin/client";
 import type { BackendId, LanguageMode } from "../shared/contracts";
+import type { PillPresentation } from "./suggestion-store";
 
 const localeBundle = defineTranslations({
   resources: {
@@ -9,6 +11,86 @@ const localeBundle = defineTranslations({
     "zh-Hans": { lang: "zh" },
   },
 });
+
+const pillMessages = defineTranslations({
+  resources: {
+    en: {
+      title: "Prompt Predictor",
+      idle: "Predict",
+      ready: "Predict ({{count}})",
+      selected: "{{count}} selected",
+      generating: "Predicting…",
+      paused: "Predict (Off)",
+    },
+    zh: {
+      title: "提示词预测与优化",
+      idle: "预测",
+      ready: "预测 ({{count}})",
+      selected: "已选 {{count}} 条",
+      generating: "预测中…",
+      paused: "预测 (暂停)",
+    },
+    "zh-CN": {
+      title: "提示词预测与优化",
+      idle: "预测",
+      ready: "预测 ({{count}})",
+      selected: "已选 {{count}} 条",
+      generating: "预测中…",
+      paused: "预测 (暂停)",
+    },
+    "zh-Hans": {
+      title: "提示词预测与优化",
+      idle: "预测",
+      ready: "预测 ({{count}})",
+      selected: "已选 {{count}} 条",
+      generating: "预测中…",
+      paused: "预测 (暂停)",
+    },
+  },
+});
+
+export function resolvePillText(
+  language: LanguageMode,
+  presentation: PillPresentation,
+): { label: PluginText; title: PluginText } {
+  if (language === "zh") {
+    const label =
+      presentation.kind === "generating"
+        ? "预测中…"
+        : presentation.kind === "selected"
+          ? `已选 ${presentation.count} 条`
+          : presentation.kind === "paused"
+            ? "预测 (暂停)"
+            : presentation.kind === "ready"
+              ? `预测 (${presentation.count})`
+              : "预测";
+    return { label, title: "提示词预测与优化" };
+  }
+  if (language === "en") {
+    const label =
+      presentation.kind === "generating"
+        ? "Predicting…"
+        : presentation.kind === "selected"
+          ? `${presentation.count} selected`
+          : presentation.kind === "paused"
+            ? "Predict (Off)"
+            : presentation.kind === "ready"
+              ? `Predict (${presentation.count})`
+              : "Predict";
+    return { label, title: "Prompt Predictor" };
+  }
+  const label: PluginText =
+    presentation.kind === "generating"
+      ? pillMessages.message("generating")
+      : presentation.kind === "selected"
+        ? pillMessages.message("selected", { count: presentation.count })
+        : presentation.kind === "paused"
+          ? pillMessages.message("paused")
+          : presentation.kind === "ready"
+            ? pillMessages.message("ready", { count: presentation.count })
+            : pillMessages.message("idle");
+  return { label, title: pillMessages.message("title") };
+}
 
 export interface PredictorCopy {
   pillLabel: string;
@@ -36,11 +118,27 @@ export interface PredictorCopy {
   emptyDefault: string;
   tabHint: string;
   tabOrArrowHint: string;
+  tabCycleHint: string;
+  tabOrArrowCycleHint: string;
+  chipHint: string;
+  timelineChips: string;
+  timelineCards: string;
   send: string;
   sending: string;
   fill: string;
+  append: string;
   copy: string;
   copied: string;
+  selectedSummary: string;
+  includeDraft: string;
+  clearSelection: string;
+  mergeSend: string;
+  mergeFill: string;
+  mergeAi: string;
+  mergingAi: string;
+  mergedToast: string;
+  appendedToast: string;
+  selectForMerge: string;
   sessionDisabledToast: string;
   sessionEnabledToast: string;
   savedToast: string;
@@ -58,6 +156,7 @@ export interface PredictorCopy {
   lblEnabled: string;
   lblTriggerMode: string;
   lblDisplayMode: string;
+  lblTimelineStyle: string;
   lblMaxSuggestions: string;
   lblLanguage: string;
   lblSkipBackground: string;
@@ -113,11 +212,27 @@ const ZH_COPY: PredictorCopy = {
   emptyDefault: "暂无预测。每轮回复结束后会自动生成，或点「换一批」立即预测。",
   tabHint: "桌面端空输入框按 Tab 可直接采纳第 1 条",
   tabOrArrowHint: "桌面端空输入框按 Tab 或 → 可直接采纳第 1 条",
+  tabCycleHint: "桌面端空输入框按 Tab 采纳，Alt+[ / ] 切换候选",
+  tabOrArrowCycleHint: "桌面端空输入框按 Tab 或 → 采纳，Alt+[ / ] 切换候选",
+  chipHint: "点胶囊多选合并，点 ↵ 单条直发",
+  timelineChips: "紧凑",
+  timelineCards: "详情",
   send: "发送",
   sending: "发送中…",
   fill: "填入",
+  append: "追加",
   copy: "复制",
   copied: "已复制",
+  selectedSummary: "已选 {count} 条",
+  includeDraft: "含当前草稿",
+  clearSelection: "清空",
+  mergeSend: "合并发送",
+  mergeFill: "合并填入",
+  mergeAi: "✨ AI 融合",
+  mergingAi: "融合中…",
+  mergedToast: "已用 {model} 融合提示词",
+  appendedToast: "已追加到输入框草稿",
+  selectForMerge: "勾选合并",
   sessionDisabledToast: "已暂停当前会话自动预测",
   sessionEnabledToast: "已恢复当前会话自动预测",
   savedToast: "提示词预测设置已保存",
@@ -142,6 +257,7 @@ const ZH_COPY: PredictorCopy = {
   lblEnabled: "启用提示词预测",
   lblTriggerMode: "触发方式",
   lblDisplayMode: "展示方式",
+  lblTimelineStyle: "消息流卡片样式",
   lblMaxSuggestions: "候选数量",
   lblLanguage: "输出语言",
   lblSkipBackground: "跳过后台与子 Agent",
@@ -200,11 +316,27 @@ const EN_COPY: PredictorCopy = {
   emptyDefault: "No predictions yet. Suggestions appear after completed turns, or click Refresh.",
   tabHint: "Press Tab in an empty desktop composer to accept #1",
   tabOrArrowHint: "Press Tab or → in an empty desktop composer to accept #1",
+  tabCycleHint: "Press Tab to accept, Alt+[ / ] to cycle candidates",
+  tabOrArrowCycleHint: "Press Tab or → to accept, Alt+[ / ] to cycle candidates",
+  chipHint: "Tap chips to select & merge, or ↵ to send one",
+  timelineChips: "Chips",
+  timelineCards: "Cards",
   send: "Send",
   sending: "Sending…",
   fill: "Fill",
+  append: "Append",
   copy: "Copy",
   copied: "Copied",
+  selectedSummary: "{count} selected",
+  includeDraft: "+ Current draft",
+  clearSelection: "Clear",
+  mergeSend: "Send merged",
+  mergeFill: "Fill merged",
+  mergeAi: "✨ AI Merge",
+  mergingAi: "Merging…",
+  mergedToast: "Merged with {model}",
+  appendedToast: "Appended to composer draft",
+  selectForMerge: "Select to merge",
   sessionDisabledToast: "Auto-predict paused for this session",
   sessionEnabledToast: "Auto-predict resumed for this session",
   savedToast: "Prompt Predictor settings saved",
@@ -229,6 +361,7 @@ const EN_COPY: PredictorCopy = {
   lblEnabled: "Enable Prompt Predictor",
   lblTriggerMode: "Trigger Mode",
   lblDisplayMode: "Display Mode",
+  lblTimelineStyle: "Timeline Card Style",
   lblMaxSuggestions: "Suggestions Count",
   lblLanguage: "Output Language",
   lblSkipBackground: "Skip background & subagents",

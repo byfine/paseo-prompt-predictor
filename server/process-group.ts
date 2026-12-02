@@ -42,17 +42,26 @@ export async function stopGroup(ops: GroupOps, graceMs = 1000): Promise<void> {
   await attempt("SIGKILL");
 }
 
-export function stopProcessGroup(pid: number | undefined, graceMs = 1000): Promise<void> {
-  if (pid === undefined) return Promise.resolve();
+export async function stopProcessGroup(pid: number | undefined, graceMs = 1000): Promise<void> {
+  if (pid === undefined) return;
   if (process.platform === "win32") {
     try {
       process.kill(pid, "SIGKILL");
-    } catch {
-      // already exited
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ESRCH") return;
     }
-    return Promise.resolve();
+    const until = performance.now() + Math.max(50, Math.min(graceMs, 1000));
+    while (performance.now() < until) {
+      try {
+        process.kill(pid, 0);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ESRCH") return;
+      }
+      await sleep(15);
+    }
+    return;
   }
-  return stopGroup(
+  await stopGroup(
     {
       signal: (sig) => {
         process.kill(-pid, sig);

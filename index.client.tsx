@@ -1,14 +1,21 @@
+import type { PluginText } from "@getpaseo/plugin";
 import type {
   PluginButtonRegistration,
   PluginClientContext,
 } from "@getpaseo/plugin/client";
+import { resolvePillText } from "./client/i18n";
 import { createPredictorPopover } from "./client/popover";
 import { createPredictorSettingsScreen } from "./client/settings-screen";
-import { createPredictionStore } from "./client/suggestion-store";
+import {
+  computePillPresentation,
+  createPredictionStore,
+} from "./client/suggestion-store";
 import { createTimelineCardRenderer } from "./client/timeline-card";
 import { startComposerBridge } from "./client/web";
 import {
   COMPOSER_METADATA_KEY,
+  type DisplayMode,
+  type LanguageMode,
   PREDICTION_ROW_KIND,
   PREDICTION_ROW_VERSION,
   PredictionBundleSchema,
@@ -29,20 +36,112 @@ interface ObservedAgent {
   metadata?: Record<string, unknown> | null;
 }
 
+function isAgentIdle(agent: ObservedAgent): boolean {
+  return (
+    agent.status === "idle" &&
+    agent.activeTurn == null &&
+    !(Array.isArray(agent.pendingPermissions) && agent.pendingPermissions.length > 0)
+  );
+}
+
+function parseReadyBundle(agent: ObservedAgent) {
+  const rawMeta = agent.metadata?.[COMPOSER_METADATA_KEY];
+  if (!rawMeta || typeof rawMeta !== "object") return null;
+  const parsed = PredictionBundleSchema.safeParse(rawMeta);
+  if (!parsed.success || parsed.data.status !== "ready" || parsed.data.suggestions.length === 0) {
+    return null;
+  }
+  return parsed.data;
+}
+
 export default function contribute(client: PluginClientContext) {
   const store = createPredictionStore();
-  const pillByAgent = new Map<string, PluginButtonRegistration>();
+  const pillByAgent = new Map<string, PluginButtonRegistration<PluginText>>();
+  const pillKeyByAgent = new Map<string, string>();
   const observedByAgent = new Map<string, ObservedAgent>();
   const prefilledKeyByAgent = new Map<string, string>();
   const lastAutoPrefilledByAgent = new Map<string, string>();
   const lifetime = new AbortController();
 
-  let cachedDisplayMode: string = "both";
+  let cachedDisplayMode: DisplayMode = "both";
   let cachedAutoPrefill = false;
+  let cachedLanguage: LanguageMode = "auto";
+
+  const clearAgentPill = (agentId: string) => {
+    pillByAgent.get(agentId)?.remove();
+    pillByAgent.delete(agentId);
+    pillKeyByAgent.delete(agentId);
+  };
+
+  const syncAgentPill = (agent: ObservedAgent) => {
+    if (lifetime.signal.aborted) return;
+    if (!agent.workspaceId) {
+      clearAgentPill(agent.id);
+      return;
+    }
+
+    const agentId = agent.id;
+    const workspaceId = agent.workspaceId;
+    const sessionDisabled = Boolean(agent.metadata?.[SESSION_DISABLED_METADATA_KEY]);
+    const idle = isAgentIdle(agent);
+    const bundle = idle && !sessionDisabled ? parseReadyBundle(agent) : null;
+    const suggestionCount = bundle ? bundle.suggestions.length : 0;
+    const selectedCount =
+      bundle ? store.getSelectedIds(agentId).length : 0;
+    const generating = store.isGenerating(agentId);
+
+    const presentation = computePillPresentation({
+      displayMode: cachedDisplayMode,
+      sessionDisabled,
+      generating,
+      suggestionCount,
+      selectedCount,
+    });
+
+    if (!presentation.visible) {
+      clearAgentPill(agentId);
+      return;
+    }
+
+    const stateKey = `${cachedLanguage}:${presentation.kind}:${presentation.count}`;
+    const existingPill = pillByAgent.get(agentId);
+    if (existingPill) {
+      if (pillKeyByAgent.get(agentId) === stateKey) return;
+      const { label, title } = resolvePillText(cachedLanguage, presentation);
+      existingPill.update({ label, title });
+      pillKeyByAgent.set(agentId, stateKey);
+      return;
+    }
+
+    const { label, title } = resolvePillText(cachedLanguage, presentation);
+    const reg = client.addComposerPill({
+      id: "prompt-predictor-pill",
+      workspaceId,
+      agentId,
+      button: {
+        title,
+        icon: "Sparkles",
+        label,
+        behavior: {
+          kind: "popover",
+          Content: PopoverContent,
+        },
+      },
+    });
+    pillByAgent.set(agentId, reg);
+    pillKeyByAgent.set(agentId, stateKey);
+  };
+
+  const syncAllPills = () => {
+    for (const agent of observedByAgent.values()) {
+      syncAgentPill(agent);
+    }
+  };
 
   const applyClientConfig = (cfg: PredictorConfigPublic) => {
     cachedDisplayMode = cfg.displayMode;
     cachedAutoPrefill = cfg.autoPrefillComposer;
+    cachedLanguage = cfg.language;
     store.setPlaceholderEnabled(
       cfg.displayMode === "both" || cfg.displayMode === "placeholder",
     );
@@ -66,77 +165,55 @@ export default function contribute(client: PluginClientContext) {
   const SettingsScreen = createPredictorSettingsScreen(applyClientConfig);
   const TimelineCard = createTimelineCardRenderer(store);
 
-  const clearAgentPill = (agentId: string) => {
-    pillByAgent.get(agentId)?.remove();
-    pillByAgent.delete(agentId);
-  };
-
   const syncAgent = (agent: ObservedAgent) => {
     if (lifetime.signal.aborted) return;
     observedByAgent.set(agent.id, agent);
     if (!agent.workspaceId) {
       clearAgentPill(agent.id);
-      store.remove(agent.id);
+      store.clearAgentState(agent.id);
       return;
     }
 
     const agentId = agent.id;
-    const workspaceId = agent.workspaceId;
-
-    // Keep one compact "✨ 预测" / "✨ Predict" pill on active agents unless in timeline-only mode
-    if (!pillByAgent.has(agentId)) {
-      const reg = client.addComposerPill({
-        id: "prompt-predictor-pill",
-        workspaceId,
-        agentId,
-        button: {
-          title: "Prompt Predictor",
-          icon: "Sparkles",
-          label: "Predict",
-          behavior: {
-            kind: "popover",
-            Content: PopoverContent,
-          },
-        },
-      });
-      pillByAgent.set(agentId, reg);
-    }
-
-    if (Boolean(agent.metadata?.[SESSION_DISABLED_METADATA_KEY])) {
+    const sessionDisabled = Boolean(agent.metadata?.[SESSION_DISABLED_METADATA_KEY]);
+    if (sessionDisabled) {
       store.remove(agentId);
+      store.syncTurnSelection(agentId, null);
       lastAutoPrefilledByAgent.delete(agentId);
+      syncAgentPill(agent);
       return;
     }
 
-    const isIdle =
-      agent.status === "idle" &&
-      agent.activeTurn == null &&
-      !(Array.isArray(agent.pendingPermissions) && agent.pendingPermissions.length > 0);
-    if (!isIdle) {
+    if (!isAgentIdle(agent)) {
       store.remove(agentId);
+      store.syncTurnSelection(agentId, null);
       lastAutoPrefilledByAgent.delete(agentId);
+      syncAgentPill(agent);
       return;
     }
 
-    const rawMeta = agent.metadata?.[COMPOSER_METADATA_KEY];
-    if (!rawMeta || typeof rawMeta !== "object") {
+    const bundle = parseReadyBundle(agent);
+    if (!bundle) {
       store.remove(agentId);
+      store.syncTurnSelection(agentId, null);
       lastAutoPrefilledByAgent.delete(agentId);
+      syncAgentPill(agent);
       return;
     }
 
-    const parsed = PredictionBundleSchema.safeParse(rawMeta);
-    if (!parsed.success || parsed.data.status !== "ready" || parsed.data.suggestions.length === 0) {
-      store.remove(agentId);
-      return;
-    }
+    const candidatePrompts = bundle.suggestions.map((s) => s.prompt);
+    const topPrompt = candidatePrompts[0]!;
+    const turnKey = `${bundle.turnId}:${bundle.generatedAt}`;
 
-    const topPrompt = parsed.data.suggestions[0]!.prompt;
-    const turnKey = `${parsed.data.turnId}:${parsed.data.generatedAt}`;
+    store.syncTurnSelection(
+      agentId,
+      turnKey,
+      bundle.suggestions.map((s) => s.id),
+    );
 
-    // Drive desktop/web Tab ghost placeholder
+    // Drive desktop/web Tab ghost placeholder (with Alt+[/] cycling across all candidates)
     if (cachedDisplayMode === "both" || cachedDisplayMode === "placeholder") {
-      store.offer(agentId, topPrompt, turnKey);
+      store.offer(agentId, candidatePrompts, turnKey);
     } else {
       store.remove(agentId);
     }
@@ -154,12 +231,17 @@ export default function contribute(client: PluginClientContext) {
         prefilledKeyByAgent.set(agentId, turnKey);
       }
     }
+
+    syncAgentPill(agent);
   };
 
   const removeAllPills = () => {
     for (const pill of pillByAgent.values()) pill.remove();
     pillByAgent.clear();
+    pillKeyByAgent.clear();
   };
+
+  const unsubscribeStore = store.subscribe(syncAllPills);
 
   void client.paseo.agents
     .list({ subscribe: {}, signal: lifetime.signal })
@@ -181,7 +263,7 @@ export default function contribute(client: PluginClientContext) {
           }
           observedByAgent.delete(update.agentId);
           clearAgentPill(update.agentId);
-          store.remove(update.agentId);
+          store.clearAgentState(update.agentId);
           prefilledKeyByAgent.delete(update.agentId);
           lastAutoPrefilledByAgent.delete(update.agentId);
         },
@@ -224,10 +306,15 @@ export default function contribute(client: PluginClientContext) {
       context: "agent",
       async onSelect({ agent, rpc }) {
         refreshClientConfig();
-        await rpc(generatePredictionsRpc, {
-          agentId: agent.id,
-          cwd: agent.cwd,
-        });
+        store.setGenerating(agent.id, true);
+        try {
+          await rpc(generatePredictionsRpc, {
+            agentId: agent.id,
+            cwd: agent.cwd,
+          });
+        } finally {
+          store.setGenerating(agent.id, false);
+        }
       },
     }),
 
@@ -256,7 +343,8 @@ export default function contribute(client: PluginClientContext) {
       context: "agent",
       async onSelect({ agent, rpc, composers }) {
         const composer = composers({ agentId: agent.id })[0];
-        const draft = composer?.prompt?.trim() ?? "";
+        const rawDraft = composer?.prompt ?? "";
+        const draft = rawDraft.trim();
         if (!draft) return;
         const res = await rpc(optimizePromptRpc, {
           agentId: agent.id,
@@ -264,6 +352,7 @@ export default function contribute(client: PluginClientContext) {
           cwd: agent.cwd,
         });
         if (res.ok && res.optimized) {
+          store.setPreviousDraft(agent.id, rawDraft);
           composer.setPrompt(res.optimized);
           try {
             await composer.focus();
@@ -279,10 +368,15 @@ export default function contribute(client: PluginClientContext) {
       context: "agent",
       async onSubmit({ agent, rpc }) {
         refreshClientConfig();
-        await rpc(generatePredictionsRpc, {
-          agentId: agent.id,
-          cwd: agent.cwd,
-        });
+        store.setGenerating(agent.id, true);
+        try {
+          await rpc(generatePredictionsRpc, {
+            agentId: agent.id,
+            cwd: agent.cwd,
+          });
+        } finally {
+          store.setGenerating(agent.id, false);
+        }
       },
     }),
 
@@ -302,6 +396,9 @@ export default function contribute(client: PluginClientContext) {
         if (res.ok && res.optimized) {
           const composer = composers({ agentId: agent.id })[0];
           if (composer) {
+            if (composer.prompt.trim()) {
+              store.setPreviousDraft(agent.id, composer.prompt);
+            }
             composer.setPrompt(res.optimized);
             try {
               await composer.focus();
@@ -314,6 +411,7 @@ export default function contribute(client: PluginClientContext) {
 
   return () => {
     lifetime.abort();
+    unsubscribeStore();
     stopBridge();
     removeAllPills();
     for (const cleanup of cleanups) cleanup();

@@ -22,6 +22,7 @@ import {
   type DisplayMode,
   type LanguageMode,
   type PredictorConfigPublic,
+  type TimelineStyle,
   type TriggerMode,
   getConfigRpc,
   isApiBackend,
@@ -119,6 +120,7 @@ export function PredictorSettingsScreen({
   const [triggerMode, setTriggerMode] = useState<TriggerMode>("auto");
   const [backend, setBackend] = useState<BackendId>("claude");
   const [displayMode, setDisplayMode] = useState<DisplayMode>("both");
+  const [timelineStyle, setTimelineStyle] = useState<TimelineStyle>("chips");
   const [maxSuggestions, setMaxSuggestions] = useState(3);
   const [language, setLanguage] = useState<LanguageMode>("auto");
   const [skipBackgroundAgents, setSkipBackgroundAgents] = useState(true);
@@ -153,6 +155,7 @@ export function PredictorSettingsScreen({
     setTriggerMode(d.triggerMode);
     setBackend(d.backend);
     setDisplayMode(d.displayMode);
+    setTimelineStyle(d.timelineStyle);
     setMaxSuggestions(d.maxSuggestions);
     setLanguage(d.language);
     setSkipBackgroundAgents(d.skipBackgroundAgents);
@@ -187,6 +190,7 @@ export function PredictorSettingsScreen({
         triggerMode,
         backend,
         displayMode,
+        timelineStyle,
         maxSuggestions,
         language,
         skipBackgroundAgents,
@@ -232,6 +236,7 @@ export function PredictorSettingsScreen({
         triggerMode,
         backend,
         displayMode,
+        timelineStyle,
         maxSuggestions,
         language,
         skipBackgroundAgents,
@@ -753,6 +758,21 @@ export function PredictorSettingsScreen({
               },
             ]}
             onValueChange={(v) => setDisplayMode(v as DisplayMode)}
+          />
+          <SettingsSelect
+            label={copy.lblTimelineStyle}
+            value={timelineStyle}
+            options={[
+              {
+                label: isZh ? "紧凑胶囊（Chip · 推荐）" : "Compact Chips (Recommended)",
+                value: "chips",
+              },
+              {
+                label: isZh ? "详细卡片（展示完整文案与快捷按钮）" : "Detailed Cards",
+                value: "cards",
+              },
+            ]}
+            onValueChange={(v) => setTimelineStyle(v as TimelineStyle)}
           />
           <SettingsSelect
             label={copy.lblMaxSuggestions}

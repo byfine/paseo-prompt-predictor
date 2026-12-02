@@ -23,6 +23,9 @@ export type ApiProtocol = z.infer<typeof ApiProtocolSchema>;
 export const DisplayModeSchema = z.enum(["both", "placeholder", "pill", "timeline"]);
 export type DisplayMode = z.infer<typeof DisplayModeSchema>;
 
+export const TimelineStyleSchema = z.enum(["chips", "cards"]);
+export type TimelineStyle = z.infer<typeof TimelineStyleSchema>;
+
 export const TriggerModeSchema = z.enum(["auto", "manual"]);
 export type TriggerMode = z.infer<typeof TriggerModeSchema>;
 
@@ -236,6 +239,7 @@ export const PredictorConfigPublicSchema = z.object({
   triggerMode: TriggerModeSchema,
   backend: BackendIdSchema,
   displayMode: DisplayModeSchema,
+  timelineStyle: TimelineStyleSchema,
   maxSuggestions: z.number().int().min(1).max(4),
   language: LanguageModeSchema,
   minUserMessages: z.number().int().min(1).max(5),
@@ -272,6 +276,7 @@ export const saveConfigRpc = defineRpc({
     triggerMode: TriggerModeSchema.optional(),
     backend: BackendIdSchema.optional(),
     displayMode: DisplayModeSchema.optional(),
+    timelineStyle: TimelineStyleSchema.optional(),
     maxSuggestions: z.number().int().min(1).max(4).optional(),
     language: LanguageModeSchema.optional(),
     minUserMessages: z.number().int().min(1).max(5).optional(),
@@ -378,6 +383,23 @@ export const optimizePromptRpc = defineRpc({
   output: z.object({
     ok: z.boolean(),
     optimized: z.string(),
+    backend: BackendIdSchema,
+    model: z.string(),
+    error: z.string().optional(),
+  }),
+});
+
+export const mergePromptsRpc = defineRpc({
+  name: "prompt_predictor.merge",
+  input: z.object({
+    agentId: z.string().min(1),
+    prompts: z.array(z.string().trim().min(1)).min(1).max(8),
+    draft: z.string().optional(),
+    cwd: z.string().optional(),
+  }),
+  output: z.object({
+    ok: z.boolean(),
+    merged: z.string(),
     backend: BackendIdSchema,
     model: z.string(),
     error: z.string().optional(),

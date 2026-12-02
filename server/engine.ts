@@ -18,10 +18,12 @@ import {
   resolveApiKeyForProfile,
 } from "./config";
 import {
+  buildMergePromptPair,
   buildOptimizePromptPair,
   buildPredictionPromptPair,
   parsePredictionsFromModel,
 } from "./parser";
+import { composeMergedPrompt } from "../shared/merge";
 import { disposeAntigravityAcpPool, runAntigravityAcp } from "./providers/antigravity-acp";
 import { runClaudeCli } from "./providers/claude-cli";
 import { runCodexCli } from "./providers/codex-cli";
@@ -529,6 +531,85 @@ export async function optimizeDraftPrompt(params: {
     return {
       ok: false,
       optimized: draft,
+      backend: cfg.backend,
+      model,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function mergeSelectedPrompts(params: {
+  paseo: PaseoServerApi;
+  agentId: string;
+  prompts: readonly string[];
+  draft?: string | null;
+  cwd?: string | null;
+}): Promise<{
+  ok: boolean;
+  merged: string;
+  backend: BackendId;
+  model: string;
+  error?: string;
+}> {
+  const cfg = loadConfig();
+  const model = activeModelForBackend(cfg);
+  const cleanedPrompts = params.prompts.map((p) => p.trim()).filter(Boolean);
+  const draft = params.draft?.trim() ?? "";
+  const fallback = composeMergedPrompt(cleanedPrompts, draft);
+
+  if (!fallback) {
+    return {
+      ok: false,
+      merged: "",
+      backend: cfg.backend,
+      model,
+      error: "没有可合并的提示词内容。",
+    };
+  }
+
+  const sampleText = [draft, ...cleanedPrompts].filter(Boolean).join("\n");
+  let recentTranscript = "";
+  let gitSummary = "";
+  let convoAssistant = "";
+  try {
+    const convo = await readConversation(params.paseo, params.agentId, params.cwd, cfg);
+    recentTranscript = convo.transcript.slice(-2000);
+    gitSummary = convo.gitSummary;
+    convoAssistant = convo.latestAssistantText;
+  } catch {
+    // proceed with selected prompts + draft alone
+  }
+
+  const lang = detectLanguage(cfg.language, sampleText, convoAssistant);
+  const { systemPrompt, userPrompt } = buildMergePromptPair({
+    prompts: cleanedPrompts,
+    draft: draft || undefined,
+    recentTranscript,
+    gitSummary,
+    lang,
+  });
+
+  const controller = new AbortController();
+  try {
+    const res = await runBackendText({
+      cfg,
+      systemPrompt,
+      userPrompt,
+      temperature: 0.2,
+      timeoutMs: GENERATION_TIMEOUT_MS,
+      signal: controller.signal,
+    });
+    const cleaned = res.text
+      .trim()
+      .replace(/^```(?:\w+)?\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+    if (!cleaned) throw new Error("模型返回为空");
+    return { ok: true, merged: cleaned, backend: res.backend, model: res.model };
+  } catch (err) {
+    return {
+      ok: false,
+      merged: fallback,
       backend: cfg.backend,
       model,
       error: err instanceof Error ? err.message : String(err),

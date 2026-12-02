@@ -3,6 +3,7 @@ import {
   type PlaceholderEntry,
   type PredictionStore,
   formatPlaceholderText,
+  getPlaceholderCycleDirection,
   isPlaceholderAcceptKey,
 } from "./suggestion-store";
 
@@ -28,6 +29,7 @@ interface ComposerField {
 }
 interface KeyDownEvent {
   key: string;
+  code?: string;
   shiftKey: boolean;
   ctrlKey: boolean;
   metaKey: boolean;
@@ -87,7 +89,15 @@ export function startComposerBridge(store: PredictionStore): () => void {
       const agentId = agentIdOf(field);
       const entry = agentId ? store.get(agentId) : undefined;
       if (agentId && entry) {
-        showPlaceholder(field, formatPlaceholderText(entry.text, store.isAcceptWithRightArrow()));
+        showPlaceholder(
+          field,
+          formatPlaceholderText(
+            entry.text,
+            store.isAcceptWithRightArrow(),
+            entry.activeIndex,
+            entry.candidates.length,
+          ),
+        );
         reached.add(agentId);
       } else {
         restorePlaceholder(field);
@@ -120,8 +130,19 @@ export function startComposerBridge(store: PredictionStore): () => void {
   }
 
   function onKeyDown(event: KeyDownEvent): void {
-    if (!isPlaceholderAcceptKey(event, store.isAcceptWithRightArrow())) return;
     if (!store.isPlaceholderEnabled() || store.isCompact()) return;
+
+    const cycleDir = getPlaceholderCycleDirection(event);
+    if (cycleDir !== 0) {
+      const targetEntry = acceptableEntry(event.target);
+      if (!targetEntry || targetEntry.entry.candidates.length <= 1) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      store.cycle(targetEntry.agentId, cycleDir);
+      return;
+    }
+
+    if (!isPlaceholderAcceptKey(event, store.isAcceptWithRightArrow())) return;
     const accepted = acceptableEntry(event.target);
     if (!accepted) return;
     event.preventDefault();

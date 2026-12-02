@@ -450,6 +450,16 @@ class ThinAcpSession {
       }
       this.closed = true;
       this.failAll(new Error("ACP 会话已关闭"));
+      const exited =
+        this.child.exitCode !== null || this.child.signalCode !== null
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              const timer = setTimeout(resolve, 1500);
+              this.child.once("close", () => {
+                clearTimeout(timer);
+                resolve();
+              });
+            });
       try {
         this.child.stdin.destroy();
       } catch {}
@@ -458,6 +468,7 @@ class ThinAcpSession {
         this.child.stdout.destroy();
         this.child.stderr.destroy();
       } catch {}
+      await exited;
     })());
   }
 }

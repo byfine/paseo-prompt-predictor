@@ -131,6 +131,6 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       outcome: { outcome: "selected", optionId: "deny" },
     });
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });

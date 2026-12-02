@@ -9,6 +9,7 @@ import {
   type DisplayMode,
   type LanguageMode,
   type PredictorConfigPublic,
+  type TimelineStyle,
   type TriggerMode,
   type saveConfigRpc,
 } from "../shared/contracts";
@@ -27,6 +28,7 @@ export interface StoredConfig {
   triggerMode: TriggerMode;
   backend: BackendId;
   displayMode: DisplayMode;
+  timelineStyle: TimelineStyle;
   maxSuggestions: number;
   language: LanguageMode;
   minUserMessages: number;
@@ -83,6 +85,7 @@ export function createDefaultConfig(): StoredConfig {
     triggerMode: "auto",
     backend: "claude",
     displayMode: "both",
+    timelineStyle: "chips",
     maxSuggestions: 3,
     language: "auto",
     minUserMessages: 1,
@@ -331,6 +334,10 @@ export function loadConfig(filePath = getConfigFilePath()): StoredConfig {
         raw.displayMode === "timeline"
           ? raw.displayMode
           : defaults.displayMode,
+      timelineStyle:
+        raw.timelineStyle === "chips" || raw.timelineStyle === "cards"
+          ? raw.timelineStyle
+          : defaults.timelineStyle,
       maxSuggestions:
         typeof raw.maxSuggestions === "number" && raw.maxSuggestions >= 1 && raw.maxSuggestions <= 4
           ? Math.round(raw.maxSuggestions)
@@ -412,6 +419,7 @@ export function toPublicConfig(cfg: StoredConfig): PredictorConfigPublic {
     triggerMode: cfg.triggerMode,
     backend: cfg.backend,
     displayMode: cfg.displayMode,
+    timelineStyle: cfg.timelineStyle,
     maxSuggestions: cfg.maxSuggestions,
     language: cfg.language,
     minUserMessages: cfg.minUserMessages,
@@ -442,6 +450,7 @@ export function saveConfigUpdate(
   if (input.triggerMode) cfg.triggerMode = input.triggerMode;
   if (input.backend) cfg.backend = input.backend;
   if (input.displayMode) cfg.displayMode = input.displayMode;
+  if (input.timelineStyle) cfg.timelineStyle = input.timelineStyle;
   if (typeof input.maxSuggestions === "number") cfg.maxSuggestions = input.maxSuggestions;
   if (input.language) cfg.language = input.language;
   if (typeof input.minUserMessages === "number") cfg.minUserMessages = input.minUserMessages;

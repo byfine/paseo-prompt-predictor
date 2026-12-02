@@ -200,3 +200,37 @@ export function buildOptimizePromptPair(params: {
 
   return { systemPrompt, userPrompt: parts.join("\n\n") };
 }
+
+export function buildMergePromptPair(params: {
+  prompts: readonly string[];
+  draft?: string;
+  recentTranscript: string;
+  gitSummary: string;
+  lang: "zh" | "en";
+}): { systemPrompt: string; userPrompt: string } {
+  const langRule =
+    params.lang === "zh"
+      ? "Output the merged prompt in clear, natural Simplified Chinese."
+      : "Output the merged prompt in clear, natural English.";
+
+  const systemPrompt = [
+    "You merge multiple selected follow-up prompts (and an optional developer draft/note) into ONE cohesive, natural, actionable prompt for an AI coding agent.",
+    "Preserve every distinct task, requirement, and constraint from all selected items and the developer draft.",
+    "Eliminate redundancy, order steps logically, and write in the developer's direct voice so it is ready to send as-is.",
+    "Do NOT call any tools or read any files.",
+    "Output ONLY the merged prompt text with no quotes, no preamble, and no markdown code fence.",
+    langRule,
+  ].join(" ");
+
+  const numberedItems = params.prompts.map((p, idx) => `${idx + 1}. ${p.trim()}`).join("\n");
+  const trimmedDraft = params.draft?.trim() ?? "";
+
+  const parts = [
+    `SELECTED PROMPTS TO MERGE:\n${numberedItems}`,
+    trimmedDraft ? `DEVELOPER DRAFT / EXTRA NOTE:\n${trimmedDraft}` : "",
+    params.recentTranscript ? `RECENT CONTEXT:\n${params.recentTranscript}` : "",
+    params.gitSummary ? `GIT STATUS:\n${params.gitSummary}` : "",
+  ].filter(Boolean);
+
+  return { systemPrompt, userPrompt: parts.join("\n\n") };
+}

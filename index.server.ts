@@ -7,6 +7,7 @@ import {
   disposePredictorEngine,
   generatePredictions,
   isSessionDisabled,
+  mergeSelectedPrompts,
   optimizeDraftPrompt,
   setSessionAutoEnabled,
   testBackendConnection,
@@ -15,6 +16,7 @@ import {
   generatePredictionsRpc,
   getConfigRpc,
   listApiModelsRpc,
+  mergePromptsRpc,
   optimizePromptRpc,
   saveConfigRpc,
   sendPredictionRpc,
@@ -103,6 +105,16 @@ export default function contribute(server: PluginServerContext) {
     optimizeDraftPrompt({
       paseo,
       agentId: input.agentId,
+      draft: input.draft,
+      cwd: input.cwd,
+    }),
+  );
+
+  server.handle(mergePromptsRpc, async (input, { paseo }) =>
+    mergeSelectedPrompts({
+      paseo,
+      agentId: input.agentId,
+      prompts: input.prompts,
       draft: input.draft,
       cwd: input.cwd,
     }),

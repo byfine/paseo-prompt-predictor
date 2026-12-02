@@ -89,3 +89,22 @@ test("acceptWithRightArrow defaults to true and persists toggle updates", () => 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("timelineStyle defaults to chips and persists updates cleanly", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "paseo-pred-style-"));
+  const cfgPath = path.join(tmpDir, "config.json");
+  try {
+    const initial = loadConfig(cfgPath);
+    assert.equal(initial.timelineStyle, "chips");
+
+    const cards = saveConfigUpdate({ timelineStyle: "cards" }, cfgPath);
+    assert.equal(cards.timelineStyle, "cards");
+    assert.equal(loadConfig(cfgPath).timelineStyle, "cards");
+
+    const chips = saveConfigUpdate({ timelineStyle: "chips" }, cfgPath);
+    assert.equal(chips.timelineStyle, "chips");
+    assert.equal(loadConfig(cfgPath).timelineStyle, "chips");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
